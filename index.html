@@ -333,6 +333,13 @@
   }
   .pool-row:hover { border-color: var(--line-cool); transform: translateX(2px); }
   .pool-row.zero { opacity: .55; background: rgba(255, 255, 255, 0.30); }
+  /* 入库最早的那批：红框 + 淡红底，提示先吃 */
+  .pool-row.oldest {
+    border-color: rgba(216,92,74,.5);
+    background: rgba(216,92,74,.08);
+  }
+  .pool-row.oldest .pool-name-text { color: var(--tomato); border-bottom-color: rgba(216,92,74,.4); }
+  .pool-row.oldest .pool-info { color: var(--tomato); }
   /* 「👁 已隐藏」toggle 按钮：推靠右，已隐藏状态高亮（绿） */
   .inv-shops .empty-toggle { margin-left: auto; }
   .inv-shops .empty-toggle.on {
@@ -2105,7 +2112,10 @@ function stockedShops(inv) {
 function renderInv() {
   // all = 全部库存（金额统计用，不受"隐藏已吃完"开关影响）
   // list = 当前要渲染的库存（=全量 或 滤掉 qty<=0 的，看开关）
-  const all  = data.inventory.slice().sort((a,b) => a.date < b.date ? 1 : -1);
+  const all  = data.inventory.slice().sort((a,b) => {
+    const da = a.date || '9999-12-31', db = b.date || '9999-12-31';
+    return da < db ? -1 : da > db ? 1 : 0;   // 入库最早的排最上，没写日期的沉底
+  });
   const list = hideEmptyInv ? all.filter(x => Number(x.qty||0) > 0) : all;
   const emptyCount = all.filter(x => Number(x.qty||0) <= 0).length;
   const totalQty   = list.reduce((s,x) => s + Number(x.qty||0), 0);
@@ -2131,6 +2141,10 @@ function renderInv() {
   ).join('') +
     // 👁 切换按钮 — 推到最右；已隐藏状态高亮（绿）
     `<button class="shop-chip empty-toggle ${hideEmptyInv ? 'on' : ''}" onclick="toggleHideEmpty()" title="${hideEmptyInv ? '已隐藏 qty=0 的库存，点击显示全部' : '当前显示着全部库存，点击隐藏已吃完的'}">👁 ${hideEmptyInv ? `已隐藏 ${emptyCount}` : '显示全部'}</button>`;
+
+  // 当前还有货的里面，入库最早那批（同一天算一批）→ 标红，提示先吃
+  const inStock = all.filter(x => Number(x.qty||0) > 0 && x.date);
+  const earliest = inStock.length ? inStock.reduce((m,x) => x.date < m ? x.date : m, inStock[0].date) : null;
 
   // 视图：搜索词 + 店铺筛选 + qty<=0 过滤（仅在隐藏模式下）
   let view = all;
@@ -2168,7 +2182,7 @@ function renderInv() {
     const info = [meta, fmt(it.date)].filter(Boolean).join(' · ');
     const unitSmall = unit === '份' ? `份 ⇄` : `件 ⇄`;
     return `
-      <div class="pool-row ${zero ? 'zero' : ''}">
+      <div class="pool-row ${zero ? 'zero' : ''} ${!zero && it.date === earliest ? 'oldest' : ''}">
         <div class="ic clickable" onclick="openItemIcon('inv','${it.id}')" title="点一下换图标">${icHtml(it.icon)}</div>
         <div class="pool-name">
           <span class="pool-name-text clickable" onclick="openRename('${it.id}')" title="点一下改名字">${esc(it.name)}</span>${tag}

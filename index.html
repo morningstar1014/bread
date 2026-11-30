@@ -393,6 +393,31 @@
     font-family: "Source Han Mono", "Consolas", monospace;
     letter-spacing: 1px;
   }
+  /* 库存搜索：面包名 / 店铺名 */
+  .inv-search {
+    display: flex; align-items: center; gap: 8px;
+    margin: 0 4px 12px;
+  }
+  .inv-search-input {
+    flex: 1; min-width: 0;
+    font-family: inherit; font-size: 16px;
+    padding: 9px 14px; border-radius: 999px;
+    border: 1px solid var(--line-cool);
+    background: rgba(255,255,255,.7); color: var(--ink-cool);
+    outline: none; transition: border-color .18s, box-shadow .18s;
+    -webkit-appearance: none;
+  }
+  .inv-search-input::placeholder { color: var(--ink-cool-soft); opacity: .7; }
+  .inv-search-input:focus { border-color: var(--mint); box-shadow: 0 0 0 3px rgba(107,155,94,.12); }
+  .inv-search-clear {
+    flex: 0 0 auto;
+    font-family: inherit; font-size: 12px; letter-spacing: 1px;
+    padding: 9px 14px; border-radius: 999px;
+    border: 1px solid var(--line-cool);
+    background: rgba(255,255,255,.7); color: var(--ink-cool-soft);
+    cursor: pointer;
+  }
+  .inv-search-clear:hover { border-color: var(--mint); color: var(--ink-cool); }
   .inv-shops {
     display: flex; flex-wrap: nowrap; gap: 8px;
     margin: 0 0 14px;
@@ -1312,6 +1337,11 @@
         </div>
       </div>
 
+      <div class="inv-search">
+        <input class="inv-search-input" id="inv-search" type="search" placeholder="🔍 搜面包名 / 店铺…" oninput="setInvQuery(this.value)" onkeydown="if(event.key==='Escape'){this.value='';setInvQuery('');}" />
+        <button class="inv-search-clear" id="inv-search-clear" style="display:none" onclick="clearInvQuery()">清空</button>
+      </div>
+
       <div class="inv-shops" id="inv-shops" data-page-node-id="a8qVXwjsQ02q2CGhuOG26V"></div>
 
       <div class="pool" data-page-node-id="QD6iIrU7KvpdlD2tYO2eNl">
@@ -2102,13 +2132,17 @@ function renderInv() {
     // 👁 切换按钮 — 推到最右；已隐藏状态高亮（绿）
     `<button class="shop-chip empty-toggle ${hideEmptyInv ? 'on' : ''}" onclick="toggleHideEmpty()" title="${hideEmptyInv ? '已隐藏 qty=0 的库存，点击显示全部' : '当前显示着全部库存，点击隐藏已吃完的'}">👁 ${hideEmptyInv ? `已隐藏 ${emptyCount}` : '显示全部'}</button>`;
 
-  // 视图：店铺筛选 + qty<=0 过滤（仅在隐藏模式下）
-  let view = list;
+  // 视图：搜索词 + 店铺筛选 + qty<=0 过滤（仅在隐藏模式下）
+  let view = all;
+  const q = invQuery.trim().toLowerCase();
+  if (q) view = view.filter(x => ((x.name||'')+' '+(x.note||'')).toLowerCase().includes(q));
   if (curShop !== '全部') view = view.filter(x => x.note === curShop);
+  if (hideEmptyInv) view = view.filter(x => Number(x.qty||0) > 0);
 
   const box = document.getElementById('pool-list');
   if (view.length === 0) {
-    const tip = curShop !== '全部' ? '这家暂时没库存～'
+    const tip = q ? `没找到「${esc(invQuery.trim())}」～`
+              : curShop !== '全部' ? '这家暂时没库存～'
               : hideEmptyInv ? (emptyCount>0 ? `已隐藏 ${emptyCount} 个吃完的，点右上角「👁 显示全部」查看 →` : '家里冰箱空空的，去买点吧～')
               : '家里冰箱空空的，去买点吧～';
     box.innerHTML = `<div style="text-align:center; padding:48px 0; color:var(--ink-cool-soft); font-size:14px; letter-spacing:2px; opacity:.7;">${tip}</div>`;
@@ -2165,6 +2199,24 @@ function renderInv() {
 
 let curShop = '全部';
 function setShop(name) { curShop = name; renderInv(); }
+
+/* 库存搜索词：面包名 / 店铺名，实时筛选，不写回数据 */
+let invQuery = '';
+function setInvQuery(v) {
+  invQuery = v || '';
+  const btn = document.getElementById('inv-search-clear');
+  if (btn) btn.style.display = invQuery ? '' : 'none';
+  renderInv();
+}
+function clearInvQuery() {
+  invQuery = '';
+  const input = document.getElementById('inv-search');
+  if (input) input.value = '';
+  const btn = document.getElementById('inv-search-clear');
+  if (btn) btn.style.display = 'none';
+  renderInv();
+  if (input) input.focus();
+}
 
 /* 是否隐藏库存 qty<=0 的已吃完条目（默认开） */
 let hideEmptyInv = (() => { try { return localStorage.getItem('bread-ledger-hideEmpty') !== '0'; } catch(e){ return true; } })();
